@@ -52,6 +52,16 @@ export function createVisualServer({
   const catalog = JSON.parse(fs.readFileSync(catalogPath, "utf8"));
   const policy = JSON.parse(fs.readFileSync(policyPath, "utf8"));
   const notFound = fs.readFileSync(notFoundPath, "utf8");
+  // D34: a synthetic admin member list for the invitation screenshot. No real
+  // member email or project name appears here.
+  const adminMembers = principals.map((row) => ({
+    email: `${row.id}@example.invalid`,
+    role: row.role,
+    groups: row.groups ?? [],
+    ...(row.role === "owner"
+      ? { invite_status: "sent", invite_sent_at: "2026-12-03T12:00:00Z" }
+      : {}),
+  }));
   const readEvents = (file) => {
     if (!file) return [];
     const raw = JSON.parse(fs.readFileSync(file, "utf8"));
@@ -230,13 +240,38 @@ export function createVisualServer({
         res.end(JSON.stringify(body));
       };
       if (url.pathname === "/admin/members" && req.method === "GET") {
+        json(200, { members: adminMembers, invite: { enabled: true } });
+        return;
+      }
+      if (url.pathname === "/admin/members" && req.method === "POST") {
+        const body = await readJson(req);
+        const email = String(body?.email ?? "new@example.invalid");
+        const member = {
+          email,
+          role: body?.role ?? "member",
+          groups: body?.groups ?? [],
+          ...(body?.send_invite
+            ? { invite_status: "sent", invite_sent_at: "2026-12-03T12:00:00Z" }
+            : {}),
+        };
+        if (!adminMembers.some((row) => row.email === email)) adminMembers.push(member);
         json(200, {
-          members: principals.map((row) => ({
-            email: `${row.id}@example.invalid`,
-            role: row.role,
-            groups: row.groups ?? [],
-          })),
+          member,
+          ...(body?.send_invite ? { invite: { status: "sent" } } : {}),
         });
+        return;
+      }
+      const inviteMatch = url.pathname.match(/^\/admin\/members\/(.+)\/invite$/);
+      if (inviteMatch && req.method === "POST") {
+        const email = decodeURIComponent(inviteMatch[1]);
+        const member = adminMembers.find((row) => row.email === email);
+        if (!member) {
+          denied();
+          return;
+        }
+        member.invite_status = "sent";
+        member.invite_sent_at = "2026-12-03T12:00:00Z";
+        json(200, { invite: { status: "sent" }, member });
         return;
       }
       if (url.pathname === "/admin/policy" && req.method === "GET") {

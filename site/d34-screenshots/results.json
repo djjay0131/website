@@ -1,0 +1,38 @@
+[
+  {
+    "check": "owner sees the admin page",
+    "result": "PASS"
+  },
+  {
+    "check": "members table has an Invite column",
+    "result": "PASS"
+  },
+  {
+    "check": "add form has a Send invitation checkbox",
+    "result": "PASS"
+  },
+  {
+    "check": "Send invitation defaults to checked",
+    "result": "PASS"
+  },
+  {
+    "check": "the default survives filling the form",
+    "result": "PASS"
+  },
+  {
+    "check": "new member shows sent",
+    "result": "PASS"
+  },
+  {
+    "check": "row offers Resend invite",
+    "result": "PASS"
+  },
+  {
+    "check": "resend keeps sent",
+    "result": "PASS"
+  },
+  {
+    "check": "a member gets a 404 for the admin shell",
+    "result": "PASS"
+  }
+]

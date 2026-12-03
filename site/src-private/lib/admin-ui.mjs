@@ -83,7 +83,14 @@ export function syncState(project) {
   return { label: "ok", kind: "ok" };
 }
 
-function renderMembers(container, members, refresh) {
+export function inviteState(member) {
+  if (member?.invite_status === "sent") return { label: "sent", kind: "ok" };
+  if (member?.invite_status === "failed") return { label: "failed", kind: "warn" };
+  if (member?.invite_status === "disabled") return { label: "disabled", kind: "warn" };
+  return { label: "not sent", kind: "note" };
+}
+
+function renderMembers(container, members, refresh, invite = { enabled: false }) {
   container.replaceChildren();
   const groups = derivedGroups(members);
   container.append(
@@ -113,6 +120,7 @@ function renderMembers(container, members, refresh) {
         el("th", { text: "Member" }),
         el("th", { text: "Role" }),
         el("th", { text: "Groups" }),
+        el("th", { text: "Invite" }),
         el("th", { text: "Actions" }),
       ),
     ),
@@ -158,6 +166,44 @@ function renderMembers(container, members, refresh) {
       }
       await refresh();
     });
+    const state = inviteState(member);
+    const inviteCell = el("td");
+    if (invite.enabled) {
+      inviteCell.append(el("span", { class: `admin-pill ${state.kind}`, text: state.label }));
+      if (member.invite_sent_at) {
+        inviteCell.append(el("div", { class: "admin-note", text: `Sent ${member.invite_sent_at}` }));
+      }
+    } else {
+      inviteCell.append(el("span", { class: "admin-note", text: "email not configured" }));
+    }
+    const resend = el("button", {
+      type: "button",
+      text: member.invite_status === "sent" ? "Resend invite" : "Send invite",
+    });
+    if (!invite.enabled) resend.disabled = true;
+    resend.addEventListener("click", async () => {
+      resend.disabled = true;
+      const result = await api(`${ENDPOINTS.members}/${encodeURIComponent(member.email)}/invite`, {
+        method: "POST",
+      });
+      resend.disabled = false;
+      if (!result.ok) {
+        statusLine(
+          container,
+          result.status === 429
+            ? "Please wait a minute before resending."
+            : result.body?.status ?? "Could not send the invitation.",
+          "error",
+        );
+        return;
+      }
+      const status = result.body?.invite?.status;
+      if (status !== "sent") {
+        statusLine(container, `Invitation ${status ?? "not sent"}.`, "error");
+        return;
+      }
+      await refresh();
+    });
     body.append(
       el(
         "tr",
@@ -165,7 +211,8 @@ function renderMembers(container, members, refresh) {
         el("td", { text: member.email }),
         el("td", {}, role),
         el("td", {}, groupInput),
-        el("td", { class: "admin-actions" }, save, remove),
+        inviteCell,
+        el("td", { class: "admin-actions" }, save, resend, remove),
       ),
     );
   }
@@ -178,13 +225,25 @@ function renderMembers(container, members, refresh) {
   const role = el("select", {});
   role.append(el("option", { value: "member", text: "member" }), el("option", { value: "owner", text: "owner" }));
   const groupInput = el("input", { placeholder: "group-a, group-b" });
+  const sendInvite = el("input", { type: "checkbox" });
+  sendInvite.checked = Boolean(invite.enabled);
+  sendInvite.disabled = !invite.enabled;
   const submit = el("button", { type: "submit", text: "Add member" });
   form.append(
     el("label", {}, "Email", email),
     el("label", {}, "Role", role),
     el("label", {}, "Groups", groupInput),
-    submit,
+    el("label", {}, "Send invitation", sendInvite),
   );
+  if (!invite.enabled) {
+    form.append(
+      el("p", {
+        class: "admin-note",
+        text: "Email invitations are not configured yet. The member is still added.",
+      }),
+    );
+  }
+  form.append(submit);
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     submit.disabled = true;
@@ -194,6 +253,7 @@ function renderMembers(container, members, refresh) {
         email: email.value,
         role: role.value,
         groups: textToGroups(groupInput.value),
+        send_invite: Boolean(sendInvite.checked && invite.enabled),
       }),
     });
     submit.disabled = false;
@@ -470,7 +530,12 @@ export async function mountAdmin(root, deps = {}) {
         statusLine(panels.members, "Could not load members.", "error");
         return;
       }
-      renderMembers(panels.members, result.body.members, refresh.members);
+      renderMembers(
+        panels.members,
+        result.body.members,
+        refresh.members,
+        result.body.invite ?? { enabled: false },
+      );
     },
     policy: async () => {
       const result = await api(endpoints.policy, {}, fetchImpl);

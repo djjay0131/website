@@ -32,6 +32,7 @@ import sys
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from typing import Any
 from urllib.parse import quote
 
 from fastapi import FastAPI, Request
@@ -80,7 +81,16 @@ from .calendar import (
     OwnerCalendarStore,
 )
 from .config import ALLOWED_ORIGINS_VAR, SESSION_COOKIE_NAME, Settings, load_settings, parse_origin
-from .members import FirestoreMemberDirectory, MemberDirectory, normalise_email
+from .invites import (
+    GmailInviteSender,
+    InviteContent,
+    InviteRateLimiter,
+    InviteResult,
+    InviteSender,
+    project_titles,
+    safe_email,
+)
+from .members import FirestoreMemberDirectory, MemberDirectory, MemberProfile, normalise_email
 from .notes_sync import (
     ExportEntry,
     FirestoreExportQueue,
@@ -280,6 +290,12 @@ class Dependencies:
     # D32 / ADR-0029: owner administration. None leaves every /admin/* route
     # closed (503) rather than open; production always wires it.
     admin: AdminStore | None = None
+    # D34 / ADR-0031: invitation email. None is a supported state: the gate
+    # records `disabled` and sends nothing until the owner configures a sender.
+    invites: InviteSender | None = None
+    # Optional per-process burst brake; create_app supplies a default. The
+    # durable limit is the member document's cooldown.
+    invite_limiter: InviteRateLimiter | None = None
 
 
 def _export_entries(rows: object) -> list[ExportEntry]:
@@ -326,6 +342,14 @@ def build_dependencies(settings: Settings | None = None) -> Dependencies:
             debounce=resolved.notes_debounce_seconds,
         )
     store = GcsObjectStore(resolved.private_bucket)
+    invites: InviteSender | None = None
+    if resolved.invite_enabled and resolved.invite_from and resolved.project_id:
+        invites = GmailInviteSender(
+            secret_name=resolved.invite_secret_name,
+            from_email=resolved.invite_from,
+            from_name=resolved.invite_from_name,
+            secret_reader=SecretManagerRestProvider(resolved.project_id),
+        )
     return Dependencies(
         settings=resolved,
         verifier=FirebaseTokenVerifier(project_id=resolved.project_id),
@@ -365,6 +389,7 @@ def build_dependencies(settings: Settings | None = None) -> Dependencies:
             policy_collection=resolved.access_policy_collection,
             policy_document=resolved.access_policy_document,
         ),
+        invites=invites,
     )
 
 
@@ -421,6 +446,15 @@ def create_app(dependencies: Dependencies | None = None) -> FastAPI:
     _chosen = _configure_logging()
 
     deps = dependencies or build_dependencies()
+
+    # D34 / ADR-0031. The limiter is per process; the member document's
+    # cooldown is the durable limit across Cloud Run instances.
+    invite_limiter = deps.invite_limiter or InviteRateLimiter(
+        max_events=deps.settings.invite_rate_limit,
+        window_seconds=60,
+    )
+    if deps.settings.invite_enabled and deps.invites is None:
+        logger.error("event=misconfigured setting=GATE_INVITE_ENABLED effect=invites_disabled")
 
     # The accepted-origin set, named in the boot log. These are public hostnames
     # -- the site's domain and a *.run.app URL anyone can reach (ADR-0004) -- not
@@ -707,7 +741,12 @@ def create_app(dependencies: Dependencies | None = None) -> FastAPI:
             return _admin_missing()
         if deps.admin is None:
             return _admin_unavailable()
-        return JSONResponse({"members": [row.as_json() for row in deps.admin.list_members()]})
+        return JSONResponse(
+            {
+                "members": [row.as_json() for row in deps.admin.list_members()],
+                "invite": {"enabled": deps.invites is not None},
+            }
+        )
 
     @app.post("/admin/members")
     async def admin_add_member(request: Request) -> Response:
@@ -726,7 +765,14 @@ def create_app(dependencies: Dependencies | None = None) -> FastAPI:
             return bad  # type: ignore[return-value]
         email = payload.get("email")
         note = payload.get("note")
-        if not isinstance(email, str) or (note is not None and not isinstance(note, str)):
+        send_invite = payload.get("send_invite", False)
+        if (
+            not isinstance(email, str)
+            or (note is not None and not isinstance(note, str))
+            or not isinstance(send_invite, bool)
+        ):
+            return JSONResponse({"status": "invalid_request"}, status_code=400)
+        if send_invite and safe_email(email) is None:
             return JSONResponse({"status": "invalid_request"}, status_code=400)
         actor = normalise_email(_admin_actor(_admin_profile(request))) or ""
         try:
@@ -740,7 +786,52 @@ def create_app(dependencies: Dependencies | None = None) -> FastAPI:
         except AdminError as exc:
             return _admin_bad(exc)
         logger.info("event=allow scope=admin action=add_member by=%s", actor)
-        return JSONResponse({"member": member.as_json()}, status_code=200)
+        invite = None
+        if send_invite:
+            invite = _send_invite(deps, invite_limiter, member, actor)
+        body: dict[str, object] = {"member": _member_with_invite(deps, member).as_json()}
+        if invite is not None:
+            body["invite"] = invite
+        return JSONResponse(body, status_code=200)
+
+    @app.post("/admin/members/{email}/invite")
+    async def admin_resend_invite(email: str, request: Request) -> Response:
+        header_only = _refuse_cross_origin("admin", request, deps)
+        if header_only is not None:
+            return header_only
+        principal = _admin_profile(request)
+        if principal is None:
+            return _admin_missing()
+        if deps.admin is None:
+            return _admin_unavailable()
+        key = normalise_email(email)
+        if key is None:
+            return _admin_missing()
+        record = deps.admin.member(key)
+        if record is None:
+            return _admin_missing()
+        actor = normalise_email(principal.email) or principal.email
+        if not invite_limiter.allow(actor):
+            retry_after = invite_limiter.retry_after(actor)
+            logger.info("event=reject scope=admin action=invite_member reason=rate_limited by=%s", actor)
+            return JSONResponse(
+                {"status": "rate_limited"},
+                status_code=429,
+                headers={"Retry-After": str(retry_after)},
+            )
+        cooldown = _invite_cooldown_remaining(record, deps.settings.invite_cooldown_seconds)
+        if cooldown > 0:
+            logger.info("event=reject scope=admin action=invite_member reason=cooldown by=%s", actor)
+            return JSONResponse(
+                {"status": "rate_limited"},
+                status_code=429,
+                headers={"Retry-After": str(cooldown)},
+            )
+        invite = _send_invite(deps, invite_limiter, record, actor, already_counted=True)
+        return JSONResponse(
+            {"invite": invite, "member": _member_with_invite(deps, record).as_json()},
+            status_code=200,
+        )
 
     @app.patch("/admin/members/{email:path}")
     async def admin_update_member(email: str, request: Request) -> Response:
@@ -1790,6 +1881,106 @@ def _is_payload_object(name: str, private_prefix: str) -> bool:
 def _admin_actor(principal: Principal | None) -> str:
     """The actor string for an audit record: the verified email only."""
     return "" if principal is None else principal.email
+
+
+def _profile_for(deps: Dependencies, record: Any) -> MemberProfile | None:
+    """The invitee's role and groups, from the live directory or the record.
+
+    A newly added member is already in Firestore, but the test directory is not
+    written by the admin store; the record is the same data and keeps the fake
+    and production paths honest.
+    """
+    profile = deps.members.profile(record.email)
+    if profile is not None:
+        return profile
+    return MemberProfile(
+        email=record.email,
+        role=record.role,
+        groups=frozenset(record.groups),
+    )
+
+
+def _member_with_invite(deps: Dependencies, fallback: Any) -> Any:
+    """Re-read the member so the response carries the invite status just set."""
+    if deps.admin is None:
+        return fallback
+    try:
+        return deps.admin.member(fallback.email) or fallback
+    except Exception:
+        return fallback
+
+
+def _invite_cooldown_remaining(record: Any, seconds: int) -> int:
+    """Seconds until a resend is allowed, or 0 when no successful send exists."""
+    stamp = getattr(record, "invite_sent_at", None)
+    if seconds <= 0 or not isinstance(stamp, str) or not stamp:
+        return 0
+    try:
+        sent = datetime.fromisoformat(stamp.replace("Z", "+00:00"))
+    except ValueError:
+        return 0
+    if sent.tzinfo is None:
+        sent = sent.replace(tzinfo=UTC)
+    remaining = seconds - (datetime.now(UTC) - sent).total_seconds()
+    if remaining <= 0:
+        return 0
+    return max(1, int(remaining))
+
+
+def _send_invite(
+    deps: Dependencies,
+    limiter: InviteRateLimiter,
+    member: Any,
+    actor: str,
+    *,
+    already_counted: bool = False,
+) -> dict[str, object]:
+    """Attempt one invitation and record only its status.
+
+    The recipient's project names live only in the message. Nothing in this
+    function logs them, and the audit record carries the status alone.
+    """
+    if not already_counted and not limiter.allow(actor):
+        result = InviteResult("failed", "rate_limited")
+    elif deps.invites is None:
+        result = InviteResult("disabled")
+    else:
+        try:
+            profile = _profile_for(deps, member)
+        except Exception as exc:
+            logger.error("event=invite_failed reason=%s", type(exc).__name__)
+            profile = None
+        if profile is None:
+            result = InviteResult("failed", "profile_unavailable")
+        else:
+            try:
+                content = InviteContent(
+                    to=member.email,
+                    inviter=actor,
+                    projects=tuple(project_titles(deps.access.listings(profile))),
+                    site_origin=deps.settings.site_origin,
+                    from_name=deps.settings.invite_from_name,
+                )
+                result = deps.invites.send(content)
+            except Exception as exc:
+                logger.error("event=invite_failed reason=%s", type(exc).__name__)
+                result = InviteResult("failed", "transport")
+    if deps.admin is not None:
+        try:
+            deps.admin.record_invite(member.email, result.status, actor)
+        except Exception as exc:
+            code = exc.code if isinstance(exc, AdminError) else type(exc).__name__
+            logger.info("event=reject scope=admin action=invite_member reason=%s", code)
+    logger.info(
+        "event=%s scope=admin action=invite_member status=%s by=%s",
+        "allow" if result.status == "sent" else "reject",
+        result.status,
+        actor,
+    )
+    body: dict[str, object] = {"status": result.status}
+    if result.reason is not None:
+        body["reason"] = result.reason
+    return body
 
 
 def _valid_share_id(value: object) -> bool:
