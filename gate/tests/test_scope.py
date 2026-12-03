@@ -41,6 +41,7 @@ def test_the_route_table_is_exactly_this(deps):
         "/admin/audit",
         "/admin/sync",
         "/admin/members/{email:path}",
+        "/admin/members/{email}/invite",
         "/admin/shares/{share_id}",
         "/share",
         "/share/{token}",

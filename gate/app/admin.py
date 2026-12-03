@@ -56,9 +56,20 @@ class MemberRecord:
     email: str
     role: str
     groups: tuple[str, ...]
+    invite_status: str | None = None
+    invite_sent_at: str | None = None
 
     def as_json(self) -> dict[str, Any]:
-        return {"email": self.email, "role": self.role, "groups": list(self.groups)}
+        body: dict[str, Any] = {
+            "email": self.email,
+            "role": self.role,
+            "groups": list(self.groups),
+        }
+        if self.invite_status is not None:
+            body["invite_status"] = self.invite_status
+        if self.invite_sent_at is not None:
+            body["invite_sent_at"] = self.invite_sent_at
+        return body
 
 
 def _clean_groups(values: object) -> list[str]:
@@ -136,6 +147,10 @@ class AdminStore(Protocol):
 
     def remove_member(self, email: str, actor: str) -> None: ...
 
+    def member(self, email: str) -> MemberRecord | None: ...
+
+    def record_invite(self, email: str, status: str, actor: str) -> MemberRecord: ...
+
     def policy(self) -> dict[str, Any]: ...
 
     def set_rule(
@@ -149,10 +164,25 @@ class AdminStore(Protocol):
     def record_share(self, action: str, target: str, actor: str) -> None: ...
 
 
+INVITE_STATUSES = frozenset({"sent", "failed", "disabled"})
+
+
 def _member_record(email: str, data: dict[str, Any]) -> MemberRecord:
     role = "owner" if data.get("role") == "owner" else "member"
     groups = _clean_groups(data.get("groups") or [])
-    return MemberRecord(email=email, role=role, groups=tuple(groups))
+    status = data.get("invite_status")
+    if status not in INVITE_STATUSES:
+        status = None
+    sent_at = data.get("invite_sent_at")
+    if not isinstance(sent_at, str) or not sent_at:
+        sent_at = None
+    return MemberRecord(
+        email=email,
+        role=role,
+        groups=tuple(groups),
+        invite_status=status,
+        invite_sent_at=sent_at,
+    )
 
 
 def _empty_policy(actor: str) -> dict[str, Any]:
@@ -337,6 +367,52 @@ class FirestoreAdminStore:
 
         self._run(_write)
 
+    def member(self, email: str) -> MemberRecord | None:
+        key = normalise_email(email)
+        if key is None:
+            return None
+        snapshot = self._ensure_client().collection(self._members).document(key).get()
+        if not snapshot.exists:
+            return None
+        return _member_record(key, snapshot.to_dict() or {})
+
+    def record_invite(self, email: str, status: str, actor: str) -> MemberRecord:
+        key = normalise_email(email)
+        if key is None:
+            raise AdminError("invalid_email")
+        if status not in INVITE_STATUSES:
+            raise AdminError("invalid_invite_status")
+        client = self._ensure_client()
+        reference = client.collection(self._members).document(key)
+
+        def _write(transaction: Any) -> MemberRecord:
+            snapshot = reference.get(transaction=transaction)
+            if not snapshot.exists:
+                raise AdminError("member_missing")
+            before = _member_record(key, snapshot.to_dict() or {})
+            now = datetime.now(UTC).isoformat().replace("+00:00", "Z")
+            after: dict[str, Any] = {
+                "invite_status": status,
+                "invite_attempted_at": now,
+            }
+            if status == "sent":
+                after["invite_sent_at"] = now
+            audit_after: dict[str, Any] = {"invite_status": status}
+            audit_after["invite_sent_at" if status == "sent" else "invite_attempted_at"] = now
+            transaction.update(reference, after)
+            self._append_audit(
+                transaction,
+                self._access_audit,
+                actor,
+                "invite_member",
+                f"member:{key}",
+                {"invite_status": before.invite_status},
+                audit_after,
+            )
+            return _member_record(key, {**(snapshot.to_dict() or {}), **after})
+
+        return self._run(_write)
+
     # --- policy ----------------------------------------------------------
 
     def policy(self) -> dict[str, Any]:
@@ -520,6 +596,37 @@ class StaticAdminStore:
             raise AdminError("cannot_remove_owner")
         del self.members[key]
         self._audit(actor, "remove_member", f"member:{key}", before, None)
+
+    def member(self, email: str) -> MemberRecord | None:
+        key = normalise_email(email)
+        if key is None or key not in self.members:
+            return None
+        return _member_record(key, self.members[key])
+
+    def record_invite(self, email: str, status: str, actor: str) -> MemberRecord:
+        key = normalise_email(email)
+        if key is None:
+            raise AdminError("invalid_email")
+        if status not in INVITE_STATUSES:
+            raise AdminError("invalid_invite_status")
+        if key not in self.members:
+            raise AdminError("member_missing")
+        now = datetime.now(UTC).isoformat().replace("+00:00", "Z")
+        before = _member_record(key, self.members[key])
+        self.members[key]["invite_status"] = status
+        self.members[key]["invite_attempted_at"] = now
+        if status == "sent":
+            self.members[key]["invite_sent_at"] = now
+        audit_after = {"invite_status": status}
+        audit_after["invite_sent_at" if status == "sent" else "invite_attempted_at"] = now
+        self._audit(
+            actor,
+            "invite_member",
+            f"member:{key}",
+            {"invite_status": before.invite_status},
+            audit_after,
+        )
+        return _member_record(key, self.members[key])
 
     def policy(self) -> dict[str, Any]:
         return _validate_policy(self._policy)

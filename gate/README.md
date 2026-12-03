@@ -27,7 +27,10 @@ The gate implements §6 responsibilities 1–4, and only those:
 | `GET /_health` | Deploy verification; reveals nothing. **Not** `/healthz`: that path never reaches the container on Cloud Run (Google's frontend answers it), verified at Checkpoint 4. |
 
 `tests/test_scope.py` asserts the route table exactly, so a new route cannot
-appear without a test and a README entry.
+appear without a test and a README entry. The owner-administration routes are
+`/p/admin/`, `/admin/members`, `/admin/members/{email}`, `/admin/members/{email}/invite`,
+`/admin/policy`, `/admin/policy/rule`, `/admin/audit`, `/admin/sync` and
+`/admin/shares/{share_id}` (ADR-0029, ADR-0031).
 
 ## Access by role and group (ADR-0025, D24)
 
@@ -128,6 +131,33 @@ verified session — a client-supplied `member` cannot forge authorship.
 non-owner asking for all is refused, never silently downgraded to their own
 rows. No quote, comment, title, selector or object path is ever logged — the
 lines name the note by a short id and the author by email only.
+
+## Invitations (ADR-0031, D34)
+
+Adding a member can send that person an invitation. The membership write is
+authoritative and the email is best effort: a sender failure records
+`invite_status: failed` and leaves the member in place.
+
+- `POST /admin/members` accepts an optional `send_invite` boolean. The Admin UI
+  sends it from a `Send invitation` checkbox that defaults to checked.
+- `POST /admin/members/{email}/invite` resends. Both routes are owner-only and
+  carry the same Origin check as the other admin writes.
+- The message names the inviter, links to `/signin/`, states the exact email
+  identity, and lists only the display names of projects the invitee can open,
+  derived from `access.listings()`. It carries no token.
+- `members/{email}` gains `invite_status` (`sent`, `failed`, `disabled`) and
+  `invite_sent_at`; `access_audit` gains `invite_member` with the status only.
+  Project names never enter a log line or the audit record.
+- A resend is refused within `GATE_INVITE_COOLDOWN_SECONDS` and by a per-process
+  per-actor window. The cooldown is the durable cross-instance limit.
+- The sender is the Gmail REST API as the owner. The OAuth client id, client
+  secret and refresh token live in one Secret Manager secret; the gate reads it
+  through ADC. **Dormant by default:** an unconfigured gate sends nothing and
+  records `disabled`.
+
+The invitation is not `access.py --invite`; the Admin surface is the supported
+path because it is the one place that already has the owner session and the
+joined access view.
 
 ## Notes export (ADR-0022, D18)
 
@@ -310,10 +340,18 @@ Set by Cloud Run; the infra stream owns the service's env block.
 | `GATE_CHECK_REVOKED` | `true` | Check revocation on every request |
 | `GATE_LOG_OBJECT_PATHS` | `false` | Log object paths (a private slug) |
 | `GATE_ALLOWED_ORIGINS` | *(empty — sign-out refuses everything)* | Comma-separated `https://host[:port]` origins the CSRF check accepts. Must name the site domain **and** the service's `*.run.app` URL |
+| `GATE_INVITE_ENABLED` | `false` | Send member invitations. Dormant until the Gmail secret exists |
+| `GATE_INVITE_FROM` | *(empty)* | The authorized Gmail address invitations come from |
+| `GATE_INVITE_FROM_NAME` | `Jason Cusati` | Display name on the From header |
+| `GATE_INVITE_SECRET_NAME` | `gate-invite-gmail` | Secret Manager secret holding the OAuth client id, client secret and refresh token |
+| `GATE_INVITE_COOLDOWN_SECONDS` | `60` | Minimum seconds between successful invites to one member |
+| `GATE_INVITE_RATE_LIMIT` | `20` | Per-actor invitations per minute in one process |
 
-There is **no credential to configure**. The gate runs as its own service
+There is **no credential file to configure**. The gate runs as its own service
 account and obtains tokens from the metadata server through Application Default
-Credentials. A key file anywhere here is a review failure (design doc §12.2).
+Credentials. The invitation OAuth secret is read from Secret Manager at run time
+and never written to the image or Terraform state. A key file anywhere here is a
+review failure (design doc §12.2).
 
 ## Developing
 

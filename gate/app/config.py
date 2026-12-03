@@ -155,6 +155,15 @@ class Settings:
     calendar_object: str = "_hub/calendar.json"
     calendar_events_collection: str = "calendar_events"
     calendar_cache_seconds: int = 30
+    # D34 / ADR-0031: invitation email. Dormant by default: an unconfigured
+    # gate records `disabled` and sends nothing. The secret NAME is not a
+    # value; the OAuth client id/secret/refresh token live in Secret Manager.
+    invite_enabled: bool = False
+    invite_from: str = ""
+    invite_from_name: str = "Jason Cusati"
+    invite_secret_name: str = "gate-invite-gmail"  # noqa: S105 - a secret NAME
+    invite_cooldown_seconds: int = 60
+    invite_rate_limit: int = 20
 
     @property
     def session_max_age_seconds(self) -> int:
@@ -228,4 +237,12 @@ def load_settings() -> Settings:
             os.environ.get("GATE_PUBLISH_STATUS_OBJECT", "_hub/publish-status.json").strip()
             or "_hub/publish-status.json"
         ),
+        invite_enabled=_flag("GATE_INVITE_ENABLED", default=False),
+        invite_from=os.environ.get("GATE_INVITE_FROM", "").strip(),
+        invite_from_name=(os.environ.get("GATE_INVITE_FROM_NAME", "Jason Cusati").strip() or "Jason Cusati"),
+        invite_secret_name=(
+            os.environ.get("GATE_INVITE_SECRET_NAME", "gate-invite-gmail").strip() or "gate-invite-gmail"
+        ),
+        invite_cooldown_seconds=_positive_int("GATE_INVITE_COOLDOWN_SECONDS", default=60, maximum=3600),
+        invite_rate_limit=_positive_int("GATE_INVITE_RATE_LIMIT", default=20, maximum=100),
     )

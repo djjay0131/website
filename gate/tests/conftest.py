@@ -31,6 +31,7 @@ from app.admin import StaticAdminStore
 from app.annotations import StaticAnnotationStore
 from app.auth import Principal, TokenRejected, principal_from_claims
 from app.config import Settings
+from app.invites import InviteContent, InviteRateLimiter, InviteResult
 from app.main import Dependencies, create_app, logger
 from app.members import StaticMemberDirectory
 from app.serve import StoredObject, guess_content_type
@@ -179,6 +180,24 @@ class FakeStore:
         )
 
 
+class RecordingInviteSender:
+    """A fake transport: records content; never touches the network."""
+
+    def __init__(self, *, status: str = "sent", reason: str | None = None) -> None:
+        self.status = status
+        self.reason = reason
+        self.sent: list[InviteContent] = []
+
+    def send(self, content: InviteContent) -> InviteResult:
+        self.sent.append(content)
+        return InviteResult(self.status, self.reason)
+
+
+@pytest.fixture
+def invite_sender() -> RecordingInviteSender:
+    return RecordingInviteSender()
+
+
 @pytest.fixture
 def settings() -> Settings:
     return Settings(
@@ -273,7 +292,9 @@ def admin_store() -> StaticAdminStore:
 
 
 @pytest.fixture
-def deps(settings, verifier, members, store, shares, annotations, access, admin_store) -> Dependencies:
+def deps(
+    settings, verifier, members, store, shares, annotations, access, admin_store, invite_sender
+) -> Dependencies:
     return Dependencies(
         settings=settings,
         verifier=verifier,
@@ -283,6 +304,8 @@ def deps(settings, verifier, members, store, shares, annotations, access, admin_
         annotations=annotations,
         access=access,
         admin=admin_store,
+        invites=invite_sender,
+        invite_limiter=InviteRateLimiter(max_events=100, window_seconds=60),
     )
 
 

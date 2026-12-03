@@ -511,3 +511,27 @@ variable "notes_export_installation_id" {
   type        = string
   default     = ""
 }
+
+variable "invite_enabled" {
+  description = "Send member invitation emails (D34 / ADR-0031). FALSE by default: dormant until the Gmail OAuth secret exists and the gate identity has secretAccessor on it."
+  type        = bool
+  default     = false
+}
+
+variable "invite_from" {
+  description = "The authorized Gmail address invitations come from. Empty keeps the sender dormant even when invite_enabled is true."
+  type        = string
+  default     = ""
+}
+
+variable "invite_from_name" {
+  description = "Display name on the invitation From header."
+  type        = string
+  default     = "Jason Cusati"
+}
+
+variable "invite_secret_name" {
+  description = "Secret Manager secret holding the Gmail OAuth client id, client secret and refresh token. A secret NAME, not a value."
+  type        = string
+  default     = "gate-invite-gmail"
+}

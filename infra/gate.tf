@@ -338,6 +338,32 @@ resource "google_cloud_run_v2_service" "gate" {
         name  = "GATE_NOTES_ROUTING"
         value = local.notes_routing_json
       }
+
+      # Invitations (D34 / ADR-0031). Dormant by default: GATE_INVITE_ENABLED is
+      # "0" and GATE_INVITE_FROM is empty until the owner completes the credential
+      # hard stop. The OAuth client id/secret/refresh token live in Secret Manager;
+      # the gate identity's secretAccessor binding is deliberately NOT added here
+      # because that is the D34 hard stop (new IAM). Enabling before the binding
+      # exists fails closed: the sender records `failed` and the member remains.
+      env {
+        name  = "GATE_INVITE_ENABLED"
+        value = var.invite_enabled ? "1" : "0"
+      }
+
+      env {
+        name  = "GATE_INVITE_FROM"
+        value = var.invite_from
+      }
+
+      env {
+        name  = "GATE_INVITE_FROM_NAME"
+        value = var.invite_from_name
+      }
+
+      env {
+        name  = "GATE_INVITE_SECRET_NAME"
+        value = var.invite_secret_name
+      }
     }
   }
 

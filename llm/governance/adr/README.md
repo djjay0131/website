@@ -42,6 +42,7 @@ from `0000-template.md`.
 | [0028](0028-pulled-pages-sources.md) | Pull public Pages sources into the private build (D28-B) | Accepted |
 | [0029](0029-one-navigation-owner-admin-share-recipient.md) | One navigation, owner administration, and the share-recipient view (D32) | Accepted |
 | [0030](0030-project-relationships-and-private-roster.md) | Project relationships (parent and related) and a private satellite roster | Accepted |
+| [0031](0031-member-invitation-emails.md) | Member invitation emails — owner-triggered, status-only audit, Gmail sender | Accepted |
 
 ## Lifecycle
 
