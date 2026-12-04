@@ -1,13 +1,24 @@
 # Active Context
 
 Status: Active
-Last updated: 2026-11-03
+Last updated: 2026-12-04
 Owner: Chief Architect
 
 What belongs here: the current focus, the current stop point, and next steps —
 what a contributor needs to pick up work today.
 
 ## Current position
+
+- **D35 is merged and deployed 2026-12-04** (PR #180, deploy
+  [47380720096](https://github.com/djjay0131/website/actions/runs/47380720096)). The
+  Astro default favicon is replaced by a first-party Spectral "JC" monogram; the
+  public, private, 404/redirect, gate and share-recipient surfaces carry the icon
+  set, light/dark `theme-color` and the manifest. Titles are standardised to
+  `Page — Jason Cusati`. `check:branding` and the D35 Playwright screenshots are
+  wired into CI. Live verified: all icon URLs 200 with correct types, and
+  `favicon.svg` no longer contains the Astro mark. Open owner decisions are
+  `twitter:card` (square emblem), the dark-mode field maroon and the manifest
+  short name; details in `STATE.md` §D35.
 
 - **ADR-0030 (2026-11-13), branch `feat/d33-project-relationships`.** Manifest
   envelope v3 adds optional `project.parent`/`project.related`; relationships ride

@@ -1,7 +1,7 @@
 # Research Hub — Orchestration State
 
 Status: Active
-Last updated: 2026-10-19
+Last updated: 2026-12-04
 Owner: Chief Architect (Lead Architect)
 
 **Sprint:** 2026-09-hub · **Mode:** 3 (Ultracode) · **Level:** L2 for the work streams; **L3 for PR #12** (roadmap requirement changes — delta review 2, Part D)
@@ -6019,3 +6019,93 @@ CI screenshots.
   keep their routes in the redirect inventory.
 - The public email address already published in the footer/privacy page is
   unchanged; the About pages add no contact details.
+
+## D35 — favicon and branding audit (owner task, 2026-12-04)
+
+Owner task D35: replace the Astro default tab icon and audit branding across the
+public, private, 404/redirect and gate-served surfaces. The owner asked whether
+there was additional branding to address while the tab logo was being fixed.
+
+### Favicon: before and after
+
+- **Before.** `/favicon.svg` and `/favicon.ico` were Astro's default rocket/"A"
+  mark. `/apple-touch-icon.png`, `/icon-192.png`, `/icon-512.png` and a web
+  manifest were 404, and no page carried a `theme-color` meta.
+- **After.** A white Spectral 800 "JC" serif monogram on a maroon rounded square
+  with a burnt-orange rule (`#861f41` / `#e5751f`; `#a3284f` field in dark mode).
+  The letters are real Spectral glyph outlines converted to paths and optically
+  thickened so they read at 16 px. Assets: `favicon.svg` (prefers-color-scheme
+  aware), `favicon.ico` (16/32/48 PNG entries), `apple-touch-icon.png` (180),
+  `icon-192.png`, `icon-512.png`, and `site.webmanifest` (`Jason Cusati` /
+  `J. Cusati`). `site/scripts/generate-icons.mjs` rebuilds the rasters from the
+  committed vectors.
+
+The mark is original work: no VT logo, wordmark or HokieBird. The emblem remains
+the site mark in the band and the default `og:image`.
+
+### Other branding fixes
+
+- **Titles standardised** to `Page — Jason Cusati`, with the home page staying
+  `Jason Cusati`. This covered sign-in, the About-the-site pages, Privacy,
+  Email, PhD, Projects, Research, Papers, every research sub-page, CV variants
+  and the private pages. Heading props were left alone (`SectionIndex` and
+  `ItemPage` keep `title` as the h1 and `pageTitle` as the document title).
+- **Head links and theme colours** in `Base.astro`, `PrivateBase.astro`, the
+  generated 404 and redirect stubs, the gate's own error pages, and
+  share-recipient HTML documents (the satellite document's own `<head>` gets
+  only the icon/theme tags).
+- **Meta.** Added `og:site_name`; added descriptions for Privacy and Email;
+  replaced the placeholder PhD description. `twitter:card` remains `summary`
+  because the preview image is the square 1200×1200 emblem; a
+  `summary_large_image` card would crop it (open decision, below).
+- **Inventory and guard.** The four new public files are in
+  `redirects/github-pages.json`. A new `npm run check:branding` checks every
+  rendered HTML page and both asset trees, and reddens on Astro's default ico
+  hash or SVG markers. It is wired into both build variants and the
+  leak-check self-test job; the D35 Playwright step in `d25-visual.yml`
+  captures the tab/header in light and dark and the 16/32 px icons.
+
+### Verification
+
+| Check | Result |
+|---|---|
+| Site tests | **655 passed, 2 skipped** |
+| Gate | **794 passed**; ruff check + format clean |
+| `check:branding` | **PASS** — 61 rendered pages, 3 outputs, 0 problems |
+| `check:private-links` | **PASS** — 19 pages |
+| `check:no-private-in-public` | **PASS** — 208 public files + 65 stubs |
+| `demo:leak-check` | **PASS** — 11/11 injected leaks caught |
+| D35 visual check | **13 passed, 0 failed** |
+| d25-visual workflow | **PASS** after one D27 composer timeout (flaky; rerun green) |
+
+### PRs and deploy
+
+| PR | What | Merge commit | Deploy |
+|---|---|---|---|
+| **#180** | favicon set, branding audit, guard and screenshots | `bb4b7b8` | [build-and-deploy 47380720096](https://github.com/djjay0131/website/actions/runs/47380720096) |
+
+Live verification (signed out, after deploy):
+
+| URL / check | Result |
+|---|---|
+| `/favicon.svg` | **200** `image/svg+xml`, 1417 B, SHA-256 `28bdea17…`, no Astro marker |
+| `/favicon.ico` | **200** `image/x-icon`, 3347 B (16/32/48) |
+| `/apple-touch-icon.png`, `/icon-192.png`, `/icon-512.png` | **200** `image/png`, 180/192/512 |
+| `/site.webmanifest` | **200** `application/manifest+json`, name/short_name/colours/icons |
+| `/` | `<title>Jason Cusati</title>`, light/dark `theme-color`, icon + manifest links |
+| `/signin/` | `<title>Sign in — Jason Cusati</title>` |
+| `/about/site/` | `<title>About this site — Jason Cusati</title>` |
+| unknown path (404) | `<title>Page not found — Jason Cusati</title>`, absolute icon links |
+| signed-out `/p/` (gate) | same 404 chrome with theme colours, icons and manifest |
+| `og:image` | unchanged: `/emblem/research-emblem.png`; `og:site_name` present |
+
+### Open decisions for the owner
+
+1. **`twitter:card`** stays `summary`. A `summary_large_image` card needs a wide
+   1200×630 emblem variant; the square mark would be cropped.
+2. **Dark-mode favicon field** lightens to `#a3284f` for visibility on dark tab
+   bars; the band maroon can be kept in both themes if preferred.
+3. **Short name** in the manifest is `J. Cusati`; `Jason C.` is a one-line change.
+
+Screenshots are committed under `site/d35-screenshots/` (public pages only; no
+private names or content).

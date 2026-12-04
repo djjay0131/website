@@ -1,7 +1,7 @@
 # Progress
 
 Status: Active
-Last updated: 2026-10-16
+Last updated: 2026-12-04
 Owner: Chief Architect
 
 What belongs here: what works, what is left, and known issues — recorded against
@@ -15,6 +15,14 @@ merged reality, not plans.
   (`djjay0131.github.io/website/`) still serves the same build until Phase 6.
 - **The home page carries an original emblem** (#71, 2026-09-25). Licensing declined
   use of the Virginia Tech marks on 2026-09-24, so no VT mark is served anywhere.
+- **The tab icon and branding are first-party (D35, 2026-12-04, PR #180).** The
+  Astro default favicon is gone from both outputs. A white Spectral "JC" monogram
+  on maroon with an orange rule, a dark-mode-aware `favicon.svg`, a 16/32/48
+  `favicon.ico`, a 180 `apple-touch-icon`, 192/512 icons and a web manifest are
+  live with correct content types. Light/dark `theme-color`, icon and manifest
+  links are on the public, private, 404/redirect, gate-error and share-recipient
+  surfaces. Titles follow `Page — Jason Cusati`. `check:branding` guards every
+  rendered page and the asset bytes on each build.
 - **Members sign in and read the private area.** Proven live 2026-09-23 (A1): the owner
   signed in, the gate minted a session under its narrowed role, and both private
   documents were served under `/p/`.
