@@ -210,6 +210,15 @@ export function render404(fileRoutes = []) {
 <link rel="icon" type="image/svg+xml" href="${originHtml}/favicon.svg">
 <link rel="apple-touch-icon" href="${originHtml}/apple-touch-icon.png">
 <link rel="manifest" href="${originHtml}/site.webmanifest">
+<meta property="og:title" content="Page not found — Jason Cusati">
+<meta property="og:description" content="This page has moved or does not exist.">
+<meta property="og:image" content="${originHtml}/og-card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Jason Cusati — research hub">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Page not found — Jason Cusati">
+<meta name="twitter:image" content="${originHtml}/og-card.png">
 <title>Page not found — Jason Cusati</title>
 <style>
   :root {

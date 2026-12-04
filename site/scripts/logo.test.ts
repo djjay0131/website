@@ -91,15 +91,17 @@ describe("D16 — the badge is the home hero where the portrait used to be", () 
   });
 });
 
-describe("D16 — the default og:image is the emblem, not the generated card", () => {
+describe("D36 — the default og:image is the generated card", () => {
   const base = read(BASE);
 
-  it("falls back to research-emblem.png", () => {
-    expect(base).toContain("emblem/research-emblem.png");
-    expect(base).not.toContain("og-card.png");
+  it("falls back to the 1200x630 og-card.png", () => {
+    expect(base).toContain("`${siteUrl}${base}og-card.png`");
+    expect(base).toContain('property="og:image:width"');
+    expect(base).toContain('property="og:image:height"');
   });
 
-  it("ships the file the default points at", () => {
+  it("ships both the card and the emblem the band still uses", () => {
+    expect(fs.existsSync(path.join(siteRoot, "public/og-card.png"))).toBe(true);
     expect(fs.existsSync(path.join(siteRoot, "public/emblem/research-emblem.png"))).toBe(true);
   });
 });
@@ -135,9 +137,13 @@ describe.runIf(fs.existsSync(PUBLIC_INDEX))("built / carries the emblem and the 
     expect(html).toMatch(/class="band-emblem"[^>]*href="[^"]*"[^>]*>[\s\S]*?alt="Jason Cusati research emblem"/);
   });
 
-  it("has og:image resolving to the emblem", () => {
+  it("has og:image resolving to the 1200x630 card", () => {
     const html = fs.readFileSync(PUBLIC_INDEX, "utf8");
-    expect(html).toMatch(/property="og:image" content="[^"]*emblem\/research-emblem\.png"/);
+    expect(html).toMatch(/property="og:image" content="[^"]*\/og-card\.png"/);
+    expect(html).toMatch(/property="og:image:width" content="1200"/);
+    expect(html).toMatch(/property="og:image:height" content="630"/);
+    expect(html).toMatch(/property="og:image:alt"/);
+    expect(html).toMatch(/name="twitter:card" content="summary_large_image"/);
   });
 
   it("has the badge hero", () => {
@@ -155,5 +161,11 @@ describe.runIf(fs.existsSync(PRIVATE_INDEX))("built /p/projects/ carries the emb
   it("does not carry the public home badge hero", () => {
     const html = fs.readFileSync(PRIVATE_INDEX, "utf8");
     expect(html).not.toContain("identity-badge");
+  });
+
+  it("does not expose a private item title in og/twitter tags", () => {
+    const html = fs.readFileSync(PRIVATE_INDEX, "utf8");
+    expect(html).not.toMatch(/property="og:/);
+    expect(html).not.toMatch(/name="twitter:/);
   });
 });

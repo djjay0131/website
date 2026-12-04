@@ -25,7 +25,12 @@ import path from "node:path";
 interface Props {
   title: string;
   description?: string;
+  /** Path under the site base. Defaults to the generated D36 card. */
   ogImage?: string;
+  /** Alt text for the link preview. Defaults to the card description. */
+  ogImageAlt?: string;
+  ogImageWidth?: number;
+  ogImageHeight?: number;
   jsonLd?: Record<string, unknown>;
   /** Adds <meta name="robots" content="noindex">. */
   noindex?: boolean;
@@ -48,6 +53,9 @@ const {
   title,
   description = "Jason Cusati — Software Engineer, Researcher",
   ogImage,
+  ogImageAlt = "Jason Cusati — research hub: the research emblem beside the wordmark",
+  ogImageWidth = 1200,
+  ogImageHeight = 630,
   jsonLd,
   noindex = false,
   hideNav = false,
@@ -58,10 +66,10 @@ const {
 const base = import.meta.env.BASE_URL;
 const siteUrl = Astro.site?.toString().replace(/\/$/, "") ?? "";
 const canonicalUrl = canonical ?? `${siteUrl}${Astro.url.pathname}`;
-// The default link-preview image is the research emblem, the site mark
-// (D13/D16). Wave 0c briefly used a generated card here; D16 restores the
-// emblem, as #71 had it. The portrait is never served on the public site.
-const ogImageUrl = ogImage ? `${siteUrl}${base}${ogImage}` : `${siteUrl}${base}emblem/research-emblem.png`;
+// D36: the default link-preview image is the generated 1200×630 card (emblem +
+// Spectral wordmark + role). Individual pages may still override it, as Rabbit
+// Holes posts do with their own 1200×630 cards. The portrait is never served.
+const ogImageUrl = ogImage ? `${siteUrl}${base}${ogImage}` : `${siteUrl}${base}og-card.png`;
 
 // Footer and identity data (Amendment 3; spec §9). The handles come from
 // cv-data's meta.contact, never hard-coded here.
@@ -152,14 +160,18 @@ const footerNav = [
     <meta property="og:type" content="website" />
     <meta property="og:url" content={canonicalUrl} />
     <meta property="og:image" content={ogImageUrl} />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content={String(ogImageWidth)} />
+    <meta property="og:image:height" content={String(ogImageHeight)} />
+    <meta property="og:image:alt" content={ogImageAlt} />
 
-    <!-- Twitter Card. The site's link-preview image is the square research
-         emblem, so `summary` is correct; `summary_large_image` would crop a
-         1.91:1 band out of a 1200x1200 mark. -->
-    <meta name="twitter:card" content="summary" />
+    <!-- Twitter Card. D36 ships a 1200×630 card, so the large card is the
+         correct shape now. -->
+    <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content={title} />
     <meta name="twitter:description" content={description} />
     <meta name="twitter:image" content={ogImageUrl} />
+    <meta name="twitter:image:alt" content={ogImageAlt} />
 
     <!-- JSON-LD structured data -->
     {jsonLd && (

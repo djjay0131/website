@@ -1,16 +1,16 @@
-// THE GENERATED OG CARD — RETAINED, NO LONGER THE DEFAULT (D16, 2026-10-04).
+// THE GENERATED OG CARD (D36, 2026-12-04).
 //
-// ADR-0015 decision 1 replaced the portrait with a generated card. D16 restored
-// the research emblem as the default `og:image`, so this card is no longer
-// referenced by `Base.astro`; the generator and its test remain, and the file is
-// still emitted, pending a decision to retire it. It is written into public/
-// from an Astro integration at config:setup, so both `npm run build` and
-// `npm run build:public` produce it without a separate prebuild step, and Astro
-// then copies it into the output like any committed public file.
+// D36 replaces the square emblem as the default `og:image` with a 1200×630
+// link-preview card built from the site's own parts: the research emblem, the
+// Spectral "Jason Cusati" wordmark (real glyph outlines, committed under
+// src/assets/branding/) and a one-line role. Palette is the band's
+// maroon/orange; there is no portrait and no VT mark.
 //
-// The card is an SVG (the editable source, also written) rasterised to PNG with
-// sharp, which Astro already depends on. Nothing leaves the origin: the card is
-// drawn from rectangles and the self-hosted font stack, not fetched.
+// It is written into public/ from an Astro integration at config:setup, so both
+// `npm run build` and `npm run build:public` produce it without a separate
+// prebuild step, and Astro then copies it into the output like any committed
+// public file. The SVG is the editable source; the PNG is rasterised with sharp,
+// which Astro already depends on. Nothing leaves the origin.
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -18,6 +18,21 @@ import yaml from "js-yaml";
 import { publishedRabbitHoles, readRabbitHoles } from "../src/lib/rabbit-holes.mjs";
 
 const SITE_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const WORDMARK_FILE = path.join(SITE_ROOT, "src/assets/branding/wordmark-jason-cusati.svg");
+const EMBLEM_FILE = path.join(SITE_ROOT, "public/emblem/research-emblem.svg");
+
+/** The card's one-line role. The full CV role lives in src/data/footer.json. */
+const CARD_ROLE = "PhD student · Software engineer";
+const CARD_EYEBROW = "VIRGINIA TECH · COMPUTER SCIENCE";
+const CARD_URL = "jason.cusati.us";
+
+// Layout constants for the 1200×630 card.
+const WORDMARK_X = 80;
+const WORDMARK_TOP = 200;
+const WORDMARK_WIDTH = 620;
+const EMBLEM_X = 770;
+const EMBLEM_Y = 125;
+const EMBLEM_SIZE = 380;
 
 /** Read the owner's name from the synced cv-data, or fall back to the known name. */
 function ownerName() {
@@ -34,17 +49,56 @@ function ownerName() {
   return "Jason Cusati";
 }
 
-/** The 1200×630 OpenGraph card as an SVG string. No portrait, no VT mark. */
-export function renderOgCardSvg({ name, title, affiliation } = {}) {
+/** The committed Spectral wordmark: its viewBox and the path data, in SVG coords. */
+function readWordmark() {
+  const raw = fs.readFileSync(WORDMARK_FILE, "utf8");
+  const viewBox = raw.match(/viewBox="([^"]+)"/);
+  const pathData = raw.match(/<path\s+d="([^"]+)"/);
+  if (!viewBox || !pathData) {
+    throw new Error(`${WORDMARK_FILE} must contain a viewBox and one <path d>`);
+  }
+  const [x, y, width, height] = viewBox[1].trim().split(/\s+/).map(Number);
+  return { x, y, width, height, d: pathData[1] };
+}
+
+/** The research emblem, with its C2PA metadata stripped, as a nested <svg>. */
+function readEmblem() {
+  const raw = fs.readFileSync(EMBLEM_FILE, "utf8");
+  const withoutMetadata = raw.replace(/<metadata>[\s\S]*?<\/metadata>/gi, "");
+  return withoutMetadata.replace(
+    /<svg\b[^>]*>/,
+    `<svg x="${EMBLEM_X}" y="${EMBLEM_Y}" width="${EMBLEM_SIZE}" height="${EMBLEM_SIZE}" viewBox="0 0 400 400" aria-hidden="true" data-emblem="research">`,
+  );
+}
+
+/**
+ * The 1200×630 OpenGraph card as an SVG string. No portrait, no VT mark.
+ * @param {{name?: string, role?: string, eyebrow?: string, siteUrl?: string}} [options]
+ */
+export function renderOgCardSvg({ name, role, eyebrow, siteUrl } = {}) {
   const safeName = escapeXml(name ?? "Jason Cusati");
-  const safeTitle = escapeXml(title ?? "Research hub");
-  const safeAffiliation = escapeXml(affiliation ?? "Virginia Tech");
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" role="img" aria-label="${safeName} — ${safeTitle}">
+  const safeRole = escapeXml(role ?? CARD_ROLE);
+  const safeEyebrow = escapeXml(eyebrow ?? CARD_EYEBROW);
+  const safeUrl = escapeXml(siteUrl ?? CARD_URL);
+  const wordmark = readWordmark();
+  const scale = WORDMARK_WIDTH / wordmark.width;
+  const wordmarkHeight = wordmark.height * scale;
+  const tx = WORDMARK_X - wordmark.x * scale;
+  const ty = WORDMARK_TOP - wordmark.y * scale;
+  const emblem = readEmblem();
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" role="img" aria-label="${safeName} — ${safeRole}">
+  <title>${safeName} — research hub</title>
   <rect width="1200" height="630" fill="#861f41"/>
   <rect y="596" width="1200" height="34" fill="#e5751f"/>
-  <text x="80" y="300" fill="#ffffff" font-family="Georgia, 'Times New Roman', serif" font-size="96" font-weight="600">${safeName}</text>
-  <text x="80" y="380" fill="#f3e4e8" font-family="Helvetica, Arial, sans-serif" font-size="40">${safeTitle}</text>
-  <text x="80" y="440" fill="#f3e4e8" font-family="Helvetica, Arial, sans-serif" font-size="32">${safeAffiliation}</text>
+  <text x="80" y="150" fill="#e5751f" font-family="Helvetica, Arial, sans-serif" font-size="24" font-weight="600" letter-spacing="4">${safeEyebrow}</text>
+  <g transform="translate(${tx} ${ty}) scale(${scale})" data-wordmark="jason-cusati">
+    <path d="${wordmark.d}" fill="#ffffff"/>
+  </g>
+  <rect x="80" y="340" width="150" height="6" fill="#e5751f"/>
+  <text x="80" y="415" fill="#f3e4e8" font-family="Helvetica, Arial, sans-serif" font-size="38">${safeRole}</text>
+  <text x="80" y="500" fill="#e9c7d2" font-family="'IBM Plex Mono', 'Courier New', monospace" font-size="26" letter-spacing="1">${safeUrl}</text>
+  ${emblem}
+  <!-- wordmark height: ${wordmarkHeight.toFixed(1)} px -->
 </svg>
 `;
 }
@@ -69,14 +123,14 @@ export function ogCard() {
     hooks: {
       "astro:config:setup": async ({ logger }) => {
         const name = ownerName();
-        const svg = renderOgCardSvg({ name, title: "Research hub", affiliation: "Virginia Tech" });
+        const svg = renderOgCardSvg({ name });
         const svgPath = path.join(SITE_ROOT, "public", "og-card.svg");
         const pngPath = path.join(SITE_ROOT, "public", "og-card.png");
         fs.mkdirSync(path.dirname(svgPath), { recursive: true });
         fs.writeFileSync(svgPath, svg);
         const { default: sharp } = await import("sharp");
         await sharp(Buffer.from(svg)).png().toFile(pngPath);
-        logger.info(`generated the retained og card (no longer the default; D16): public/og-card.png`);
+        logger.info(`generated the D36 og card (1200x630): public/og-card.png`);
       },
     },
   };
