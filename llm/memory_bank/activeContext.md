@@ -9,6 +9,17 @@ what a contributor needs to pick up work today.
 
 ## Current position
 
+- **D36A is merged and deployed 2026-12-04** (PR #182, deploy
+  [47399389091](https://github.com/djjay0131/website/actions/runs/47399389091)). The
+  default `og:image` is a generated 1200×630 card: the research emblem + the
+  Spectral "Jason Cusati" wordmark + "PhD student · Software engineer", in the
+  band palette. `twitter:card` is `summary_large_image`; width/height/alt are
+  declared. Private pages emit no OG tags; share-recipient HTML has its
+  satellite og/twitter tags and `<title>` stripped and replaced with generic
+  ones. Live verified: `/og-card.png` 200 `image/png` 1200×630, public pages
+  advertise it, signed-out `/p/` has no OG tags. Details in `STATE.md` §D36A.
+  Parts B/C are separate reps.
+
 - **D35 is merged and deployed 2026-12-04** (PR #180, deploy
   [47380720096](https://github.com/djjay0131/website/actions/runs/47380720096)). The
   Astro default favicon is replaced by a first-party Spectral "JC" monogram; the

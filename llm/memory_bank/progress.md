@@ -23,6 +23,13 @@ merged reality, not plans.
   links are on the public, private, 404/redirect, gate-error and share-recipient
   surfaces. Titles follow `Page — Jason Cusati`. `check:branding` guards every
   rendered page and the asset bytes on each build.
+- **The link preview is a 1200×630 brand card (D36A, 2026-12-04, PR #182).** The
+  research emblem, the Spectral "Jason Cusati" wordmark (real outlines) and a
+  one-line role, in the band palette. `og:image` points at `/og-card.png` with
+  width/height/alt; `twitter:card` is `summary_large_image`. Public pages carry
+  it; private pages carry no OG tags; share-recipient HTML has the satellite's
+  og/twitter tags and title stripped and replaced with generic ones. Live card is
+  1200×630; signed-out `/p/` has no OG tags.
 - **Members sign in and read the private area.** Proven live 2026-09-23 (A1): the owner
   signed in, the gate minted a session under its narrowed role, and both private
   documents were served under `/p/`.
