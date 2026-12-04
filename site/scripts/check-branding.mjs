@@ -57,8 +57,13 @@ function htmlFiles(dir) {
   return found.sort();
 }
 
-/** Problems with one HTML document's branding tags. */
-export function pageProblems(html, label = "page") {
+/**
+ * Problems with one HTML document's branding tags.
+ * @param {string} html
+ * @param {string} [label]
+ * @param {"public"|"private"|"none"} [og] D36 link-preview policy for this output
+ */
+export function pageProblems(html, label = "page", og = "none") {
   const problems = [];
   if (!/name=["']theme-color["']/i.test(html)) {
     problems.push(`${label}: no <meta name="theme-color">`);
@@ -78,6 +83,34 @@ export function pageProblems(html, label = "page") {
   for (const marker of ASTRO_DEFAULT_SVG_MARKERS) {
     if (html.includes(marker)) {
       problems.push(`${label}: contains Astro's default favicon artwork`);
+    }
+  }
+  if (og === "public") {
+    if (!/property=["']og:image["'][^>]*content=["'][^"']+["']/i.test(html)) {
+      problems.push(`${label}: no og:image`);
+    }
+    if (!/property=["']og:image:width["'][^>]*content=["']1200["']/i.test(html)) {
+      problems.push(`${label}: og:image:width is not 1200`);
+    }
+    if (!/property=["']og:image:height["'][^>]*content=["']630["']/i.test(html)) {
+      problems.push(`${label}: og:image:height is not 630`);
+    }
+    if (!/property=["']og:image:alt["']/i.test(html)) {
+      problems.push(`${label}: no og:image:alt`);
+    }
+    if (!/name=["']twitter:card["'][^>]*content=["']summary_large_image["']/i.test(html)) {
+      problems.push(`${label}: twitter:card is not summary_large_image`);
+    }
+    if (!/name=["']twitter:image["']/i.test(html)) {
+      problems.push(`${label}: no twitter:image`);
+    }
+  }
+  if (og === "private") {
+    if (/property=["']og:/i.test(html)) {
+      problems.push(`${label}: private page carries an og: tag`);
+    }
+    if (/name=["']twitter:/i.test(html)) {
+      problems.push(`${label}: private page carries a twitter: tag`);
     }
   }
   return problems;
@@ -140,10 +173,10 @@ export function assetProblems(dir, label = dir) {
 /**
  * Check one built directory.
  * @param {string} dir
- * @param {{assets?: boolean}} [options]
+ * @param {{assets?: boolean, og?: "public"|"private"|"none"}} [options]
  */
 export function checkDist(dir, options = {}) {
-  const { assets = true } = options;
+  const { assets = true, og = "none" } = options;
   const problems = [];
   if (!fs.existsSync(dir)) return { pages: 0, problems: [`${dir}: does not exist`] };
   let pages = 0;
@@ -152,7 +185,7 @@ export function checkDist(dir, options = {}) {
     const html = fs.readFileSync(file, "utf8");
     if (isSkippedPage(rel, html)) continue;
     pages += 1;
-    problems.push(...pageProblems(html, rel));
+    problems.push(...pageProblems(html, rel, og));
   }
   if (pages === 0) problems.push(`${dir}: no rendered HTML pages to check`);
   if (assets) problems.push(...assetProblems(dir, dir));
@@ -162,8 +195,8 @@ export function checkDist(dir, options = {}) {
 export function checkBranding(dirs) {
   let pages = 0;
   const problems = [];
-  for (const { dir, assets } of dirs) {
-    const result = checkDist(dir, { assets });
+  for (const { dir, assets, og = "none" } of dirs) {
+    const result = checkDist(dir, { assets, og });
     pages += result.pages;
     problems.push(...result.problems);
   }
@@ -174,7 +207,11 @@ function main() {
   const args = process.argv.slice(2);
   const defaults = ["dist-public", "dist-private", "dist-redirects"];
   const names = args.length ? args : defaults.filter((dir) => fs.existsSync(dir));
-  const dirs = names.map((dir) => ({ dir, assets: dir !== "dist-redirects" }));
+  const dirs = names.map((dir) => ({
+    dir,
+    assets: dir !== "dist-redirects",
+    og: dir === "dist-public" ? "public" : dir === "dist-private" ? "private" : "none",
+  }));
   if (dirs.length === 0) {
     console.error("check-branding: no build directory found (run a build first)");
     process.exit(2);

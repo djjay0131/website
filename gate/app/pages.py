@@ -246,6 +246,9 @@ SERVER_ERROR = server_error()
 # leak/route tests assert it is absent from the rest of the site.
 SHARE_BANNER_PREFIX = "Shared with you"
 SHARE_BANNER_BY = "Jason"
+# A generic link-preview title for share pages. It must never carry the private
+# item's own title (D36).
+SHARE_OG_TITLE = "Shared document — Jason Cusati"
 
 
 def share_banner_html(expires_at: _datetime) -> str:
@@ -269,32 +272,67 @@ def share_banner_html(expires_at: _datetime) -> str:
 
 _BODY_TAG = re.compile(rb"<body\b[^>]*>", re.IGNORECASE)
 _HEAD_TAG = re.compile(rb"<head\b[^>]*>", re.IGNORECASE)
+# og:*/twitter:* meta tags are the link-preview surface. A shared document comes
+# from a satellite and may carry the private item's title in them; a recipient
+# may paste the share link into a chat whose unfurler would then read that title.
+# These are removed before the generic share tags are added (D36).
+_SOCIAL_META = re.compile(
+    rb'<meta\b[^>]*(?:property|name)=["\'](?:og:|twitter:)[^"\']*["\'][^>]*>',
+    re.IGNORECASE,
+)
+_TITLE_TAG = re.compile(rb"<title\b[^>]*>.*?</title>", re.IGNORECASE | re.DOTALL)
+
+
+def strip_social_meta(body: bytes) -> bytes:
+    """Remove og:*/twitter:* meta tags and the document title.
+
+    The title goes too: without an og:title some unfurlers fall back to it, and
+    a shared HTML document may carry the private item's title there (D36).
+    """
+    return _TITLE_TAG.sub(b"", _SOCIAL_META.sub(b"", body))
 
 
 def share_head_html(site_origin: str = DEFAULT_SITE_ORIGIN) -> str:
-    """The icon/theme tags for a share-recipient document's own <head>.
+    """The branding tags for a share-recipient document's own <head>.
 
     The shared document belongs to a satellite, so its head has none of the
-    site's branding. Adding only these tags keeps the recipient's browser tab
-    consistent with the main site without touching the document's content.
+    site's branding. The OG tags are deliberately generic: the recipient's
+    authorised view may name a private item, but a chat unfurler must never see
+    that title (D36).
     """
     origin = site_origin.rstrip("/")
     return (
+        f"<title>{SHARE_OG_TITLE}</title>"
         '<meta name="theme-color" content="#861f41" media="(prefers-color-scheme: light)">'
         '<meta name="theme-color" content="#a3284f" media="(prefers-color-scheme: dark)">'
         f'<link rel="icon" href="{origin}/favicon.ico" sizes="any">'
         f'<link rel="icon" type="image/svg+xml" href="{origin}/favicon.svg">'
         f'<link rel="apple-touch-icon" href="{origin}/apple-touch-icon.png">'
         f'<link rel="manifest" href="{origin}/site.webmanifest">'
+        f'<meta property="og:title" content="{SHARE_OG_TITLE}">'
+        '<meta property="og:description" content="A document shared with you by Jason Cusati.">'
+        '<meta property="og:type" content="website">'
+        f'<meta property="og:image" content="{origin}/og-card.png">'
+        '<meta property="og:image:width" content="1200">'
+        '<meta property="og:image:height" content="630">'
+        '<meta property="og:image:alt" content="Jason Cusati — research hub">'
+        '<meta name="twitter:card" content="summary_large_image">'
+        f'<meta name="twitter:title" content="{SHARE_OG_TITLE}">'
+        f'<meta name="twitter:image" content="{origin}/og-card.png">'
     )
 
 
 def inject_share_head(body: bytes, site_origin: str = DEFAULT_SITE_ORIGIN) -> bytes:
-    """Add the site branding tags after an existing <head>, if there is one.
+    """Replace a shared document's social tags with the generic site ones.
 
     A document without a <head> is left untouched: inserting <link> elements
-    into unknown structure would be worse than a missing icon.
+    into unknown structure would be worse than a missing icon. Documents WITH a
+    head never keep their own og:*/twitter:* tags (see strip_social_meta).
     """
+    match = _HEAD_TAG.search(body)
+    if match is None:
+        return body
+    body = strip_social_meta(body)
     match = _HEAD_TAG.search(body)
     if match is None:
         return body

@@ -84,6 +84,37 @@ describe("isSkippedPage", () => {
   });
 });
 
+describe("D36 link-preview policy", () => {
+  const WITH_OG = VALID_PAGE.replace(
+    "</head>",
+    `<meta property="og:image" content="/og-card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Jason Cusati — research hub">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="/og-card.png"></head>`,
+  );
+
+  it("accepts a public page with the large-card tags", () => {
+    expect(pageProblems(WITH_OG, "page", "public")).toEqual([]);
+  });
+
+  it("reddens a public page without the card", () => {
+    expect(pageProblems(VALID_PAGE, "page", "public").join("\n")).toMatch(/og:image/);
+  });
+
+  it("forbids og/twitter tags on a private page", () => {
+    const privatePage = VALID_PAGE.replace(
+      "</head>",
+      '<meta property="og:title" content="Secret item"></head>',
+    );
+    expect(pageProblems(privatePage, "page", "private").join("\n")).toMatch(/og: tag/);
+    expect(pageProblems('<meta name="twitter:title" content="x">', "p", "private").join("\n")).toMatch(
+      /twitter: tag/,
+    );
+  });
+});
+
 describe("assetProblems", () => {
   let dir: string;
   beforeEach(() => {

@@ -889,3 +889,20 @@ def test_a_document_without_a_head_is_left_alone():
 
     body = b"<p>fragment</p>"
     assert inject_share_head(body) == body
+
+
+def test_a_shared_document_never_keeps_its_own_og_title():
+    """D36: a chat unfurler must not read a private item's title from a share."""
+    from app.pages import inject_share_head
+
+    body = (
+        b'<html><head><meta property="og:title" content="Secret private title">'
+        b'<meta name="twitter:title" content="Secret private title">'
+        b"<title>Secret private title</title></head><body>x</body></html>"
+    )
+    injected = inject_share_head(body, "https://jason.cusati.us")
+
+    assert b"Secret private title" not in injected
+    assert b"Shared document \xe2\x80\x94 Jason Cusati" in injected
+    assert injected.count(b'property="og:title"') == 1
+    assert injected.count(b'name="twitter:title"') == 1
