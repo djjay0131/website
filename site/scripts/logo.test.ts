@@ -100,9 +100,18 @@ describe("D36 — the default og:image is the generated card", () => {
     expect(base).toContain('property="og:image:height"');
   });
 
-  it("ships both the card and the emblem the band still uses", () => {
-    expect(fs.existsSync(path.join(siteRoot, "public/og-card.png"))).toBe(true);
+  it("has the card generator, the wordmark source and the emblem", () => {
+    expect(fs.existsSync(path.join(siteRoot, "scripts/og-card.mjs"))).toBe(true);
+    expect(fs.existsSync(path.join(siteRoot, "src/assets/branding/wordmark-jason-cusati.svg"))).toBe(
+      true,
+    );
     expect(fs.existsSync(path.join(siteRoot, "public/emblem/research-emblem.png"))).toBe(true);
+  });
+
+  // The card is a generated, gitignored output, so it exists only after a build.
+  const OG_CARD = path.join(siteRoot, "public/og-card.png");
+  it.runIf(fs.existsSync(OG_CARD))("ships the generated card after a build", () => {
+    expect(fs.statSync(OG_CARD).size).toBeGreaterThan(1000);
   });
 });
 
