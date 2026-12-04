@@ -999,6 +999,11 @@ jobs:
       - name: Prove every private link resolves under the gate's base
         run: npm run check:private-links
 
+      # D35: both outputs exist here with real fixture items, so prove every
+      # built page carries the icon set and that no Astro default survived.
+      - name: Check the branding tags and assets
+        run: npm run check:branding
+
   build:
     needs: check
     if: needs.check.outputs.changed == 'true'
@@ -1136,6 +1141,11 @@ jobs:
       # target, never a private title or summary.
       - name: Generate the redirect stubs artifact (GitHub Pages variant)
         run: npm run redirects:stubs
+
+      # D35: the Pages variant has no private output yet, so check the public
+      # build and the stubs it just generated.
+      - name: Check the branding tags and assets (GitHub Pages variant)
+        run: node scripts/check-branding.mjs dist-public dist-redirects
 
       # SEAM-4 / ADR-0005: the leak check runs BETWEEN build and deploy, on
       # every deploy, for BOTH hosts. The Pages variant is no longer public
@@ -1300,6 +1310,12 @@ jobs:
       # nothing is deployed and nothing is synced, which is ADR-0010 decision 3.
       - name: Build Astro (private output)
         run: npm run build:private
+
+      # D35: all three outputs now exist. Every built page must carry the icon
+      # set and theme colours, and the Astro default favicon must be gone from
+      # both buckets.
+      - name: Check the branding tags and assets (Firebase Hosting variant)
+        run: npm run check:branding
 
       # ISSUE #27. The gate serves this output under /p/** and strips /p/ to form
       # the object name, so a link that does not start with /p/ reaches the PUBLIC

@@ -117,10 +117,18 @@ const footerNav = [
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#861f41" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#a3284f" media="(prefers-color-scheme: dark)" />
     <meta name="description" content={description} />
     {noindex && <meta name="robots" content="noindex" />}
     <title>{title}</title>
+    <!-- Branding (D35): the JC monogram replaces every Astro default, and the
+         manifest carries the same colours as the band. The .ico is the fallback
+         for browsers that do not render the SVG; the SVG is preferred. -->
+    <link rel="icon" href={`${base}favicon.ico`} sizes="any" />
     <link rel="icon" type="image/svg+xml" href={`${base}favicon.svg`} />
+    <link rel="apple-touch-icon" href={`${base}apple-touch-icon.png`} />
+    <link rel="manifest" href={`${base}site.webmanifest`} />
     <link rel="canonical" href={canonicalUrl} />
     <!-- Feed autodiscovery (SEAM-P3). Public layout only; the private layout
          emits no feed and links none. -->
@@ -138,13 +146,16 @@ const footerNav = [
     <meta name="fediverse:creator" content="@djjay0131@mastodon.social" />
 
     <!-- OpenGraph -->
+    <meta property="og:site_name" content="Jason Cusati" />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
     <meta property="og:type" content="website" />
     <meta property="og:url" content={canonicalUrl} />
     <meta property="og:image" content={ogImageUrl} />
 
-    <!-- Twitter Card -->
+    <!-- Twitter Card. The site's link-preview image is the square research
+         emblem, so `summary` is correct; `summary_large_image` would crop a
+         1.91:1 band out of a 1200x1200 mark. -->
     <meta name="twitter:card" content="summary" />
     <meta name="twitter:title" content={title} />
     <meta name="twitter:description" content={description} />

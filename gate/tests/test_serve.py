@@ -196,3 +196,33 @@ def test_no_access_page_uses_the_same_site_chrome(client, non_member_session, tr
     assert "This page isn't available to your account." in response.text
     assert 'class="site-band"' in response.text
     assert "Milestone tracker" not in response.text
+
+
+def test_gate_pages_carry_the_site_icon_set(client, transport):
+    """D35: the gate's own error pages are part of the same property.
+
+    They are served by Cloud Run, not built by Astro, so they need the icon
+    links explicitly. The Astro default artwork must not appear.
+    """
+    response = client.get(TRACKER, headers=request_headers(transport))
+
+    assert response.status_code == 404
+    for fragment in (
+        'name="theme-color"',
+        'rel="icon"',
+        "favicon.ico",
+        "favicon.svg",
+        'rel="apple-touch-icon"',
+        'rel="manifest"',
+    ):
+        assert fragment in response.text
+    assert "M50.4 78.5a75.1" not in response.text
+
+
+def test_share_document_page_carries_the_icon_set():
+    from app.pages import share_document_page
+
+    body = share_document_page("Shared document", "/s/token/doc.pdf", "<div>banner</div>")
+
+    for fragment in ("theme-color", "favicon.ico", "favicon.svg", "apple-touch-icon"):
+        assert fragment in body

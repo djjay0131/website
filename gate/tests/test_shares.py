@@ -864,3 +864,28 @@ def test_the_recipient_banner_prepends_a_fragment_with_no_body_tag():
 
     assert injected.startswith(banner.encode())
     assert injected.endswith(b"<p>fragment</p>")
+
+
+def test_the_recipient_document_gets_the_site_icon_tags():
+    """D35: the shared satellite document's head carries the site's icons."""
+    from app.pages import inject_share_head
+
+    body = b'<!doctype html><html><head><meta charset="utf-8"><title>x</title></head><body>x</body></html>'
+    injected = inject_share_head(body, "https://jason.cusati.us")
+
+    assert injected.startswith(b"<!doctype html><html><head>")
+    assert b'rel="icon"' in injected
+    assert b"favicon.ico" in injected
+    assert b"favicon.svg" in injected
+    assert b'rel="apple-touch-icon"' in injected
+    assert b'rel="manifest"' in injected
+    assert b"theme-color" in injected
+    # It lands inside <head>, before </head>.
+    assert injected.index(b"favicon.svg") < injected.index(b"</head>")
+
+
+def test_a_document_without_a_head_is_left_alone():
+    from app.pages import inject_share_head
+
+    body = b"<p>fragment</p>"
+    assert inject_share_head(body) == body

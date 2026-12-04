@@ -149,7 +149,13 @@ def _page(
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex, nofollow">
-    <title>{title}</title>
+    <meta name="theme-color" content="#861f41" media="(prefers-color-scheme: light)">
+    <meta name="theme-color" content="#a3284f" media="(prefers-color-scheme: dark)">
+    <link rel="icon" href="{origin}/favicon.ico" sizes="any">
+    <link rel="icon" type="image/svg+xml" href="{origin}/favicon.svg">
+    <link rel="apple-touch-icon" href="{origin}/apple-touch-icon.png">
+    <link rel="manifest" href="{origin}/site.webmanifest">
+    <title>{title} — Jason Cusati</title>
     <style>{_STYLE}</style>
   </head>
   <body>
@@ -262,6 +268,38 @@ def share_banner_html(expires_at: _datetime) -> str:
 
 
 _BODY_TAG = re.compile(rb"<body\b[^>]*>", re.IGNORECASE)
+_HEAD_TAG = re.compile(rb"<head\b[^>]*>", re.IGNORECASE)
+
+
+def share_head_html(site_origin: str = DEFAULT_SITE_ORIGIN) -> str:
+    """The icon/theme tags for a share-recipient document's own <head>.
+
+    The shared document belongs to a satellite, so its head has none of the
+    site's branding. Adding only these tags keeps the recipient's browser tab
+    consistent with the main site without touching the document's content.
+    """
+    origin = site_origin.rstrip("/")
+    return (
+        '<meta name="theme-color" content="#861f41" media="(prefers-color-scheme: light)">'
+        '<meta name="theme-color" content="#a3284f" media="(prefers-color-scheme: dark)">'
+        f'<link rel="icon" href="{origin}/favicon.ico" sizes="any">'
+        f'<link rel="icon" type="image/svg+xml" href="{origin}/favicon.svg">'
+        f'<link rel="apple-touch-icon" href="{origin}/apple-touch-icon.png">'
+        f'<link rel="manifest" href="{origin}/site.webmanifest">'
+    )
+
+
+def inject_share_head(body: bytes, site_origin: str = DEFAULT_SITE_ORIGIN) -> bytes:
+    """Add the site branding tags after an existing <head>, if there is one.
+
+    A document without a <head> is left untouched: inserting <link> elements
+    into unknown structure would be worse than a missing icon.
+    """
+    match = _HEAD_TAG.search(body)
+    if match is None:
+        return body
+    head = share_head_html(site_origin).encode("utf-8")
+    return body[: match.end()] + head + body[match.end() :]
 
 
 def inject_share_banner(body: bytes, banner: str) -> bytes:
@@ -284,6 +322,11 @@ def share_document_page(title: str, payload_url: str, banner: str) -> str:
         '<!doctype html><html lang="en"><head><meta charset="utf-8">'
         '<meta name="viewport" content="width=device-width, initial-scale=1">'
         '<meta name="robots" content="noindex, nofollow, noarchive">'
+        '<meta name="theme-color" content="#861f41" media="(prefers-color-scheme: light)">'
+        '<meta name="theme-color" content="#a3284f" media="(prefers-color-scheme: dark)">'
+        f'<link rel="icon" href="{DEFAULT_SITE_ORIGIN}/favicon.ico" sizes="any">'
+        f'<link rel="icon" type="image/svg+xml" href="{DEFAULT_SITE_ORIGIN}/favicon.svg">'
+        f'<link rel="apple-touch-icon" href="{DEFAULT_SITE_ORIGIN}/apple-touch-icon.png">'
         f"<title>{_html.escape(title)}</title>"
         "<style>html,body{margin:0;height:100%;background:#f4f5f1;color:#14181b;font-family:system-ui,sans-serif}"
         ".share-doc{width:100%;height:calc(100vh - 42px);border:0}"

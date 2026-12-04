@@ -146,6 +146,11 @@ export function renderStub({ to }) {
 <head>
 <meta charset="utf-8">
 <meta name="robots" content="noindex">
+<meta name="theme-color" content="#861f41">
+<link rel="icon" href="${escapeHtml(CANONICAL_ORIGIN)}/favicon.ico" sizes="any">
+<link rel="icon" type="image/svg+xml" href="${escapeHtml(CANONICAL_ORIGIN)}/favicon.svg">
+<link rel="apple-touch-icon" href="${escapeHtml(CANONICAL_ORIGIN)}/apple-touch-icon.png">
+<link rel="manifest" href="${escapeHtml(CANONICAL_ORIGIN)}/site.webmanifest">
 <meta http-equiv="refresh" content="0; url=${target}">
 <link rel="canonical" href="${target}">
 <title>Redirecting</title>
@@ -199,7 +204,13 @@ export function render404(fileRoutes = []) {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>Page not found</title>
+<meta name="theme-color" content="#861f41" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#a3284f" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="${originHtml}/favicon.ico" sizes="any">
+<link rel="icon" type="image/svg+xml" href="${originHtml}/favicon.svg">
+<link rel="apple-touch-icon" href="${originHtml}/apple-touch-icon.png">
+<link rel="manifest" href="${originHtml}/site.webmanifest">
+<title>Page not found — Jason Cusati</title>
 <style>
   :root {
     color-scheme: light dark;

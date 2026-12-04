@@ -1336,6 +1336,9 @@ def create_app(dependencies: Dependencies | None = None) -> FastAPI:
             raw = b"".join(obj.chunks())
             with_banner = pages.inject_share_banner(raw, banner)
             if len(with_banner) != len(raw):
+                # D35: the satellite document's own head also gets the site
+                # icons/theme colours, so the recipient's tab is on-brand.
+                with_banner = pages.inject_share_head(with_banner, deps.settings.site_origin)
                 logger.info("event=allow scope=share action=view")
                 return Response(
                     with_banner,

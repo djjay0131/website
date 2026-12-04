@@ -90,6 +90,14 @@ const footerNav = [
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#861f41" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#a3284f" media="(prefers-color-scheme: dark)" />
+    <!-- Branding (D35): the private build copies public/ into its own output,
+         so the same icon set resolves under /p/. -->
+    <link rel="icon" href={`${base}favicon.ico`} sizes="any" />
+    <link rel="icon" type="image/svg+xml" href={`${base}favicon.svg`} />
+    <link rel="apple-touch-icon" href={`${base}apple-touch-icon.png`} />
+    <link rel="manifest" href={`${base}site.webmanifest`} />
     <!-- Belt and braces. This output is served only by the gate, from a bucket
          no crawler can reach, but a private page must never be indexable even if
          it somehow escapes. -->
