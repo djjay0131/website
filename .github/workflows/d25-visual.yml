@@ -100,11 +100,17 @@ jobs:
           PLAYWRIGHT_CHROMIUM: /usr/bin/google-chrome
         run: node scripts/d34-visual-check.mjs
 
+      - name: D35 favicon and header, light/dark
+        env:
+          D35_SCREENSHOTS: /tmp/d35-screenshots
+          PLAYWRIGHT_CHROMIUM: /usr/bin/google-chrome
+        run: node scripts/d35-branding-check.mjs
+
       - name: Upload screenshots
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: d25-d34-screenshots
+          name: d25-d35-screenshots
           path: |
             /tmp/d25-screenshots
             /tmp/d26-screenshots
@@ -112,5 +118,6 @@ jobs:
             /tmp/d28-screenshots
             /tmp/d29-screenshots
             /tmp/d34-screenshots
+            /tmp/d35-screenshots
           if-no-files-found: warn
 

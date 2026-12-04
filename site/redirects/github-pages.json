@@ -44,6 +44,10 @@
     "to": "/about/site/use/"
   },
   {
+    "from": "/website/apple-touch-icon.png",
+    "to": "/apple-touch-icon.png"
+  },
+  {
     "from": "/website/badges/vt-badge-hokiebird-laptop-tower-research-today-2x.png",
     "to": "/badges/vt-badge-hokiebird-laptop-tower-research-today-2x.png"
   },
@@ -98,6 +102,14 @@
   {
     "from": "/website/favicon.svg",
     "to": "/favicon.svg"
+  },
+  {
+    "from": "/website/icon-192.png",
+    "to": "/icon-192.png"
+  },
+  {
+    "from": "/website/icon-512.png",
+    "to": "/icon-512.png"
   },
   {
     "from": "/website/og-card.png",
@@ -354,6 +366,10 @@
   {
     "from": "/website/signin/",
     "to": "/signin/"
+  },
+  {
+    "from": "/website/site.webmanifest",
+    "to": "/site.webmanifest"
   },
   {
     "from": "/website/sitemap-0.xml",

@@ -30,9 +30,9 @@ const base = import.meta.env.BASE_URL;
 {isProjectItem(item) ? (
   // D32 / ADR-0029: the pre-D25 item route is retired. It is a static redirect
   // to the project route, reached only after the gate's item access decision.
-  <PrivateBase title={item.title} redirectTo={projectPageHref(item, base)} />
+  <PrivateBase title={`${item.title} — Jason Cusati`} redirectTo={projectPageHref(item, base)} />
 ) : (
-  <PrivateBase title={item.title}>
+  <PrivateBase title={`${item.title} — Jason Cusati`}>
     <nav class="breadcrumbs" aria-label="Breadcrumb">
       <ol>
         <li><a href={base}>Projects</a></li>

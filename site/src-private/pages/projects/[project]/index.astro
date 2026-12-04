@@ -28,7 +28,7 @@ const { source, title } = Astro.props;
 const base = import.meta.env.BASE_URL;
 ---
 
-<PrivateBase title={title}>
+<PrivateBase title={`${title} — Jason Cusati`}>
   <nav class="breadcrumbs" aria-label="Breadcrumb">
     <ol>
       <li><a href={`${base}projects/`}>Projects</a></li>

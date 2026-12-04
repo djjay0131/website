@@ -1,0 +1,54 @@
+[
+  {
+    "check": "light: about page responds 200",
+    "result": "PASS"
+  },
+  {
+    "check": "light: tab title names the site",
+    "result": "PASS"
+  },
+  {
+    "check": "light: theme-color meta is present",
+    "result": "PASS"
+  },
+  {
+    "check": "light: header band renders",
+    "result": "PASS"
+  },
+  {
+    "check": "light: wordmark is Jason Cusati",
+    "result": "PASS"
+  },
+  {
+    "check": "light: tab favicon loads",
+    "result": "PASS"
+  },
+  {
+    "check": "dark: about page responds 200",
+    "result": "PASS"
+  },
+  {
+    "check": "dark: tab title names the site",
+    "result": "PASS"
+  },
+  {
+    "check": "dark: theme-color meta is present",
+    "result": "PASS"
+  },
+  {
+    "check": "dark: header band renders",
+    "result": "PASS"
+  },
+  {
+    "check": "dark: wordmark is Jason Cusati",
+    "result": "PASS"
+  },
+  {
+    "check": "dark: tab favicon loads",
+    "result": "PASS"
+  },
+  {
+    "check": "both svg and ico render at 16 and 32",
+    "result": "PASS"
+  }
+]
