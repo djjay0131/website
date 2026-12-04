@@ -6109,3 +6109,70 @@ Live verification (signed out, after deploy):
 
 Screenshots are committed under `site/d35-screenshots/` (public pages only; no
 private names or content).
+
+## D36A — jason.cusati.us 1200×630 link-preview card (owner task, 2026-12-04)
+
+Part A of D36. The owner approved a large link-preview card for
+jason.cusati.us and asked to keep the D35 defaults (dark `#a3284f` favicon field,
+manifest `short_name` "J. Cusati"). Parts B (cusati.us) and C (Connor's site) are
+separate reps/records.
+
+### The card
+
+The default `og:image` is now a generated **1200×630** card built from the site's
+own parts: the research emblem (vectors, no portrait), the **Spectral "Jason
+Cusati" wordmark** as real glyph outlines (committed at
+`site/src/assets/branding/wordmark-jason-cusati.svg`), a one-line role ("PhD
+student · Software engineer"), a "Virginia Tech · Computer Science" eyebrow and
+the domain, on the band palette (`#861f41` / `#e5751f`). No VT logo, wordmark or
+HokieBird; no portrait. `site/scripts/og-card.mjs` writes `public/og-card.png`
+and `.svg` at build time; both remain gitignored generated outputs. A 1200×630
+preview is committed under `site/d36-screenshots/og-card.png` for the PR.
+
+### Meta and privacy
+
+- `Base.astro` defaults `og:image` to `/og-card.png`, adds `og:image:type`,
+  `og:image:width=1200`, `og:image:height=630`, `og:image:alt`, and switches to
+  `twitter:card=summary_large_image` with `twitter:image:alt`. Rabbit Holes posts
+  keep their per-post cards and pass a per-post alt.
+- The generated 404 carries the same card metadata.
+- Private layouts emit **no** `og:`/`twitter:` tags. `check:branding` now checks
+  the public card metadata and the private no-OG rule on every build.
+- Share-recipient HTML: the gate strips the satellite document's own
+  `og:*`/`twitter:*` meta **and** its `<title>`, then adds a generic
+  `og:title` ("Shared document — Jason Cusati"), generic description, the card
+  image and large-card tags. A chat unfurler cannot read a private item title
+  from a share link. Gate tests pin the strip and the generic replacement.
+
+### Verification
+
+| Check | Result |
+|---|---|
+| Site tests | **665 passed, 2 skipped** |
+| Gate | **795 passed**; ruff check + format clean |
+| `check:branding` | **PASS** — 61 pages, 3 outputs, 0 problems |
+| Governance layout | **4/4 PASS** |
+
+### PR, deploy and live verification
+
+| PR | What | Merge commit | Deploy |
+|---|---|---|---|
+| **#182** | 1200×630 OG card, large Twitter card, private/share OG guards | `3da7dac` | [build-and-deploy 47399389091](https://github.com/djjay0131/website/actions/runs/47399389091) |
+
+| URL / check | Result |
+|---|---|
+| `/og-card.png` | **200** `image/png`, **1200×630**, 72 KB |
+| `/` | `og:image=/og-card.png`, width 1200, height 630, alt present, `twitter:card=summary_large_image` |
+| `/about/site/` | same card metadata |
+| unknown path (404) | same card metadata |
+| signed-out `/p/` (gate) | **0** `og:`/`twitter:` tags |
+| card content | left text x≈80–698, emblem x≈782–1138; no overlap |
+
+### Open decisions for the owner
+
+1. The card copy is **"PhD student · Software engineer"** with a **"Virginia
+   Tech · Computer Science"** eyebrow. Either is a one-line change in
+   `site/scripts/og-card.mjs` (`CARD_ROLE`, `CARD_EYEBROW`).
+2. The card is generated at build; the committed PR preview is only evidence.
+   If a *fixed* image is preferred over regeneration, say so and the generator
+   can be retired.
