@@ -3,6 +3,7 @@ import Base from "../../../../layouts/Base.astro";
 const base = import.meta.env.BASE_URL;
 const repo = "https://github.com/djjay0131/soa-agentic-se";
 const asOf = "10 November 2026";
+const statusAsOf = "4 December 2026";
 
 // Venue options checked 2026-11-10 against conf.researchr.org and se-deadlines.github.io.
 // All deadlines AoE (UTC−12) unless the venue says otherwise.
@@ -20,9 +21,9 @@ const venues = [
 ];
 
 const milestones = [
-  { date: "2026-11-14", label: "Decisions D1–D6; EASE target confirmed; controlled experiment moves to the EMSE extension" },
-  { date: "2026-11-24", label: "Known-item list repaired; known-item test run against the frozen protocol" },
-  { date: "2026-12-05", label: "Corpus assembled and frozen (first-public date ≤ 30 Sep 2026); PRISMA identification counts" },
+  { date: "2026-11-14", label: "Decisions D1–D6; EASE target confirmed; controlled experiment moves to the EMSE extension", status: "slipped — decisions still open" },
+  { date: "2026-11-24", label: "Known-item list repaired; known-item test run against the frozen protocol", status: "slipped — not started" },
+  { date: "2026-12-05", label: "Corpus assembled and frozen (first-public date ≤ 30 Sep 2026); PRISMA identification counts", status: "slipped — not started" },
   { date: "2026-12-12", label: "Tier 1 screening audit complete (κ, false-negative rate with CI)" },
   { date: "2026-12-19", label: "Tier 2 assigned; first M/N" },
   { date: "2027-01-02", label: "Extraction and taxonomy calibration complete" },
@@ -64,6 +65,17 @@ const today = new Date().toISOString().slice(0, 10);
     extension. As of {asOf}.
   </p>
 
+  <aside class="status-banner">
+    <strong>Status as of {statusAsOf}.</strong> The plan below was set on {asOf}. Since then
+    the paper skeleton, two prose sections, the census section and the research stores
+    have landed, but <strong>Phase 2 has not started</strong>: the known-item repair, the
+    search and the screening audit (weeks 1–3) did not run, and decisions D1–D6 are still
+    open. The 22 January date needs either a compressed schedule with roughly 46
+    person-hours of dual screening and coding in December, or the fallback — FSE 2027 IVR
+    (12 February) for the thesis and the journal directly for the full review. Re-baseline
+    pending that decision.
+  </aside>
+
   <h2>Where the paper stands</h2>
   <p>
     Phase 1 (framing and protocol) is complete and the protocol is frozen. The
@@ -99,9 +111,9 @@ const today = new Date().toISOString().slice(0, 10);
   <h2>Milestones</h2>
   <ol class="timeline">
     {milestones.map((m) => (
-      <li class={`${m.deadline ? "deadline" : ""} ${m.date < today ? "past" : ""}`}>
+      <li class={`${m.deadline ? "deadline" : ""} ${m.date < today ? "past" : ""} ${m.status ? "slipped" : ""}`}>
         <time datetime={m.date}>{m.date}</time>
-        <span>{m.label}</span>
+        <span>{m.label}{m.status && <em class="status"> — {m.status}</em>}</span>
       </li>
     ))}
   </ol>
@@ -127,6 +139,9 @@ const today = new Date().toISOString().slice(0, 10);
 
 <style>
   .crumbs { font-size: 0.9rem; margin-bottom: 1rem; }
+  .status-banner { border: 1px solid var(--color-accent); border-left-width: 4px; border-radius: 4px; padding: 0.75rem 1rem; margin: 1rem 0 1.5rem; background: var(--color-surface); font-size: 0.95rem; }
+  .timeline li.slipped::before { background: var(--color-accent); opacity: 0.5; }
+  .timeline .status { color: var(--color-accent); font-style: normal; font-size: 0.9em; }
   .lede { font-size: 1.1rem; color: var(--color-muted); margin-bottom: 1rem; }
   .small { font-size: 0.85rem; color: var(--color-muted); }
   .table-wrap { overflow-x: auto; margin: 1rem 0 1.5rem; }
